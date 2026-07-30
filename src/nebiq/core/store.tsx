@@ -153,8 +153,6 @@ export const sel = {
 
   activos: (s: AppState) => s.clientes.filter(c => c.estatus === 'activo'),
   prospectos: (s: AppState) => s.clientes.filter(c => c.estatus === 'prospecto'),
-  prospectosEn: (s: AppState, etapa: EtapaPipeline) =>
-    s.clientes.filter(c => c.estatus === 'prospecto' && (c.etapa ?? 'contactado') === etapa),
   porRegimen: (s: AppState, r: Regimen) => s.clientes.filter(c => c.regimen === r),
   clientesDe: (s: AppState, miembroId: string) => s.clientes.filter(c => c.encargadoId === miembroId),
 
@@ -312,10 +310,25 @@ export function reducer(s: AppState, a: Action): AppState {
     case 'MOVER_ETAPA': {
       const c = s.clientes.find(x => x.id === a.id)
       if (!c) return s
-      // Al llegar a "convertido" el prospecto pasa a ser cliente activo.
-      const cambios: Cliente = a.etapa === 'convertido'
-        ? { ...c, etapa: a.etapa, etapaDesde: new Date().toISOString(), estatus: 'activo', desde: new Date().toISOString().slice(0, 10) }
-        : { ...c, etapa: a.etapa, etapaDesde: new Date().toISOString() }
+      const ahora = new Date().toISOString()
+      // El movimiento tiene que ser reversible en los dos sentidos:
+      //   · al llegar a "convertido" el prospecto pasa a cliente activo;
+      //   · al SALIR de "convertido" vuelve a ser prospecto.
+      // Sin lo segundo la tarjeta quedaba con estatus activo y una etapa de
+      // prospecto: no cumplía el filtro de ninguna columna y desaparecía del
+      // tablero. El `desde` se conserva para no perder la fecha de alta
+      // original si se vuelve a convertir.
+      const saliendoDeConvertido = c.etapa === 'convertido' && a.etapa !== 'convertido'
+      const cambios: Cliente = {
+        ...c,
+        etapa: a.etapa,
+        etapaDesde: ahora,
+        ...(a.etapa === 'convertido'
+          ? { estatus: 'activo' as const, desde: c.desde ?? ahora.slice(0, 10) }
+          : saliendoDeConvertido
+            ? { estatus: 'prospecto' as const }
+            : {}),
+      }
       return { ...s, clientes: upsert(s.clientes, cambios) }
     }
 
@@ -392,6 +405,17 @@ function migrar(guardado: Snapshot | null): Snapshot {
     if (datos.repse.length === 0) datos.repse = base.repse
     if (datos.repseDocs.length === 0) datos.repseDocs = base.repseDocs
     if (datos.repseObligaciones.length === 0) datos.repseObligaciones = base.repseObligaciones
+  }
+
+  // v2 → v3: repara las tarjetas que el pipeline dejó a medias. Sacar un
+  // prospecto de "Convertido" cambiaba su etapa pero le dejaba el estatus en
+  // activo, y así desaparecía del tablero. Un cliente activo de verdad nunca
+  // tiene etapa de prospecto, así que la combinación identifica el daño.
+  if ((guardado.v ?? 1) < 3) {
+    datos.clientes = datos.clientes.map(c =>
+      c.etapa && c.etapa !== 'convertido' && c.estatus === 'activo'
+        ? { ...c, estatus: 'prospecto' as const }
+        : c)
   }
 
   datos.v = SNAPSHOT_VERSION

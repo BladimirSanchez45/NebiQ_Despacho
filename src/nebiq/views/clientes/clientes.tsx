@@ -156,9 +156,13 @@ export function ClienteForm({ cliente, onClose }: { cliente?: Cliente; onClose: 
       id: c.id || uid('c'),
       nombre: c.nombre.trim(),
       rfc: c.rfc.trim().toUpperCase(),
-      // Solo los prospectos ocupan lugar en el pipeline.
-      etapa: c.estatus === 'prospecto' ? (c.etapa ?? 'contactado') : undefined,
-      etapaDesde: c.estatus === 'prospecto' ? (c.etapaDesde ?? new Date().toISOString()) : undefined,
+      // En el pipeline solo viven los prospectos y los ya convertidos: un
+      // cliente convertido conserva su etapa para no caerse de la columna
+      // «Convertido» cada vez que se le editan datos.
+      etapa: c.estatus === 'prospecto' ? (c.etapa ?? 'contactado')
+        : c.etapa === 'convertido' ? 'convertido' : undefined,
+      etapaDesde: c.estatus === 'prospecto' || c.etapa === 'convertido'
+        ? (c.etapaDesde ?? new Date().toISOString()) : undefined,
       desde: c.estatus === 'activo' ? (c.desde ?? new Date().toISOString().slice(0, 10)) : c.desde,
     }
     dispatch({ type: 'GUARDAR_CLIENTE', cliente: final })

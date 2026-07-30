@@ -45,19 +45,20 @@ export function PipelinePage() {
     )
   }
 
-  // "Convertido" muestra a los que ya cerraron, aunque su estatus sea activo:
-  // si no, la columna quedaría siempre vacía después de la conversión.
-  const deEtapa = (etapa: EtapaPipeline) => etapa === 'convertido'
-    ? state.clientes.filter(c => c.etapa === 'convertido')
-    : sel.prospectosEn(state, etapa)
+  // Reparto exhaustivo: quien tenga etapa vive en su columna —sin mirar el
+  // estatus, para que "Convertido" no quede vacía tras cerrar—, y un prospecto
+  // sin etapa cae en la primera. Así ninguna tarjeta puede quedar fuera del
+  // tablero, pase lo que pase con sus datos.
+  const deEtapa = (etapa: EtapaPipeline) => state.clientes.filter(c =>
+    c.etapa ? c.etapa === etapa : c.estatus === 'prospecto' && etapa === 'contactado')
 
-  const total = sel.prospectos(state).length
+  const enTablero = state.clientes.filter(c => c.etapa || c.estatus === 'prospecto').length
 
   return (
     <div>
       <PageHead title="Pipeline de prospectos" sub="Seguimiento visual de oportunidades comerciales" />
 
-      {total === 0 && state.clientes.every(c => c.etapa !== 'convertido') ? (
+      {enTablero === 0 ? (
         <Card><Empty icon="pipeline">Sin prospectos en el pipeline. Da de alta un cliente con estatus «Prospecto».</Empty></Card>
       ) : (
         <div className="kanban">

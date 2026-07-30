@@ -1,11 +1,14 @@
 // ============================================================
 //  VENCIMIENTOS Y DECLARACIONES — IVA, ISR, DIOT y anuales.
 //
-//  Acciones por fila (el diseño solo mostraba los iconos, así que estas son
-//  las que se les asignó):
+//  Acciones por fila:
 //    ✓ Presentada  → marca la declaración como presentada (solo pendientes)
 //    archivo       → captura o consulta el folio del acuse
-//    refrescar     → genera la declaración del siguiente periodo
+//    editar        → corrige cliente, tipo, fecha, responsable o estatus
+//    borrar        → elimina la declaración, con confirmación
+//
+//  Ninguna acción de fila crea registros: dar de alta es siempre explícito,
+//  con el botón «Nueva declaración» del encabezado.
 // ============================================================
 import * as React from 'react'
 import type { Declaracion, EstatusDeclaracion, TipoDeclaracion } from '../../core/types'
@@ -13,17 +16,9 @@ import {
   ESTATUS_DECLARACION_LABELS, TIPO_DECLARACION_LABELS,
   fmtFecha, sel, textoVence, uid, useStore, type Tono,
 } from '../../core/store'
-import { Badge, Btn, Card, Empty, Field, IconBtn, Input, Modal, PageHead, Seg, Select } from '../../core/ui'
+import { Badge, Btn, Card, Confirm, Empty, Field, IconBtn, Input, Modal, PageHead, Seg, Select } from '../../core/ui'
 
 const TONO_ESTATUS: Record<EstatusDeclaracion, Tono> = { pendiente: 'warn', presentada: 'ok', pagada: 'ok' }
-
-/** Mismo día del mes siguiente; las anuales saltan un año. */
-function siguientePeriodo(d: Declaracion): string {
-  const x = new Date(d.vence + 'T00:00:00')
-  if (d.tipo === 'anual') x.setFullYear(x.getFullYear() + 1)
-  else x.setMonth(x.getMonth() + 1)
-  return x.toISOString().slice(0, 10)
-}
 
 /* ---------- Acuse ---------- */
 function AcuseModal({ declaracion, onClose }: { declaracion: Declaracion; onClose: () => void }) {
@@ -52,10 +47,12 @@ function AcuseModal({ declaracion, onClose }: { declaracion: Declaracion; onClos
 }
 
 /* ---------- Alta ---------- */
-function DeclaracionForm({ onClose }: { onClose: () => void }) {
+/** Alta y edición: sin `declaracion` es una nueva, con ella se corrige la existente. */
+function DeclaracionForm({ declaracion, onClose }: { declaracion?: Declaracion; onClose: () => void }) {
   const { state, dispatch, registrar } = useStore()
+  const nuevo = !declaracion
   const activos = state.clientes.filter(c => c.estatus !== 'prospecto')
-  const [d, setD] = React.useState<Omit<Declaracion, 'id'>>({
+  const [d, setD] = React.useState<Omit<Declaracion, 'id'> & { id?: string }>(() => declaracion ?? {
     clienteId: activos[0]?.id ?? '',
     tipo: 'iva_mensual',
     vence: new Date().toISOString().slice(0, 10),
@@ -66,13 +63,21 @@ function DeclaracionForm({ onClose }: { onClose: () => void }) {
   const valido = !!d.clienteId && !!d.responsableId && !!d.vence
 
   return (
-    <Modal title="Nueva declaración" sub="Se agrega al control de vencimientos" onClose={onClose}
+    <Modal
+      title={nuevo ? 'Nueva declaración' : 'Editar declaración'}
+      sub={nuevo ? 'Se agrega al control de vencimientos' : sel.clienteNombre(state, d.clienteId)}
+      onClose={onClose}
       footer={<>
         <Btn onClick={onClose}>Cancelar</Btn>
         <Btn variant="primary" icon="check" disabled={!valido} onClick={() => {
-          const nueva: Declaracion = { ...d, id: uid('d') }
-          dispatch({ type: 'GUARDAR_DECLARACION', declaracion: nueva })
-          registrar(`programó la ${TIPO_DECLARACION_LABELS[nueva.tipo]} de ${sel.clienteNombre(state, nueva.clienteId)}.`, 'declaracion')
+          const final: Declaracion = { ...d, id: d.id ?? uid('d') }
+          dispatch({ type: 'GUARDAR_DECLARACION', declaracion: final })
+          registrar(
+            nuevo
+              ? `programó la ${TIPO_DECLARACION_LABELS[final.tipo]} de ${sel.clienteNombre(state, final.clienteId)}.`
+              : `corrigió la ${TIPO_DECLARACION_LABELS[final.tipo]} de ${sel.clienteNombre(state, final.clienteId)}.`,
+            'declaracion',
+          )
           onClose()
         }}>Guardar</Btn>
       </>}>
@@ -165,6 +170,8 @@ export function VencimientosPage() {
   const [tipo, setTipo] = React.useState('')
   const [acuse, setAcuse] = React.useState<Declaracion | null>(null)
   const [alta, setAlta] = React.useState(false)
+  const [editar, setEditar] = React.useState<Declaracion | null>(null)
+  const [borrar, setBorrar] = React.useState<Declaracion | null>(null)
 
   const filtradas = state.declaraciones
     .filter(d => (!estatus || d.estatus === estatus) && (!tipo || d.tipo === tipo))
@@ -175,15 +182,9 @@ export function VencimientosPage() {
     registrar(`presentó la ${TIPO_DECLARACION_LABELS[d.tipo]} de ${sel.clienteNombre(state, d.clienteId)}.`, 'declaracion')
   }
 
-  const generarSiguiente = (d: Declaracion) => {
-    const vence = siguientePeriodo(d)
-    // No duplica si ya existe la del siguiente periodo para ese cliente y tipo.
-    if (state.declaraciones.some(x => x.clienteId === d.clienteId && x.tipo === d.tipo && x.vence === vence)) return
-    dispatch({
-      type: 'GUARDAR_DECLARACION',
-      declaracion: { id: uid('d'), clienteId: d.clienteId, tipo: d.tipo, vence, estatus: 'pendiente', responsableId: d.responsableId },
-    })
-    registrar(`programó la ${TIPO_DECLARACION_LABELS[d.tipo]} del siguiente periodo de ${sel.clienteNombre(state, d.clienteId)}.`, 'declaracion')
+  const eliminar = (d: Declaracion) => {
+    dispatch({ type: 'ELIMINAR_DECLARACION', id: d.id })
+    registrar(`eliminó la ${TIPO_DECLARACION_LABELS[d.tipo]} de ${sel.clienteNombre(state, d.clienteId)}.`, 'declaracion')
   }
 
   return (
@@ -230,8 +231,8 @@ export function VencimientosPage() {
                         <Btn variant="soft" icon="check" className="!h-9 !px-3" onClick={() => marcarPresentada(d)}>Presentada</Btn>
                       )}
                       <IconBtn icon="archivo" title={d.acuse ? `Acuse: ${d.acuse}` : 'Capturar acuse'} onClick={() => setAcuse(d)} />
-                      <IconBtn icon="refrescar" variant="primary" title="Generar la del siguiente periodo"
-                        onClick={() => generarSiguiente(d)} />
+                      <IconBtn icon="editar" title="Editar declaración" onClick={() => setEditar(d)} />
+                      <IconBtn icon="borrar" title="Eliminar declaración" onClick={() => setBorrar(d)} />
                     </div>
                   </td>
                 </tr>
@@ -244,6 +245,13 @@ export function VencimientosPage() {
 
       {acuse && <AcuseModal declaracion={acuse} onClose={() => setAcuse(null)} />}
       {alta && <DeclaracionForm onClose={() => setAlta(false)} />}
+      {editar && <DeclaracionForm declaracion={editar} onClose={() => setEditar(null)} />}
+      {borrar && (
+        <Confirm title="Eliminar declaración"
+          message={<>Se eliminará la <b>{TIPO_DECLARACION_LABELS[borrar.tipo]}</b> de <b>{sel.clienteNombre(state, borrar.clienteId)}</b> con vencimiento {fmtFecha(borrar.vence)}. Esto no se puede deshacer.</>}
+          onConfirm={() => eliminar(borrar)}
+          onClose={() => setBorrar(null)} />
+      )}
     </div>
   )
 }

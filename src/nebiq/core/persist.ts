@@ -26,7 +26,7 @@ const SESION_KEY = 'nebiq_sesion'
  *  Sin esto, un módulo nuevo queda vacío para siempre en esos navegadores, y no
  *  hay forma de distinguir "nunca tuvo datos" de "el usuario los borró".
  *  Las migraciones viven en `migrar()` (store.tsx). */
-export const SNAPSHOT_VERSION = 2
+export const SNAPSHOT_VERSION = 3
 
 /** Lo que se persiste: el estado sin la sesión ni banderas de UI. */
 export type Snapshot = Omit<AppState, 'usuario' | 'cargando'> & {
