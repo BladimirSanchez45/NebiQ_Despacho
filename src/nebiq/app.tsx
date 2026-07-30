@@ -1,0 +1,103 @@
+// ============================================================
+//  SHELL — barra lateral y ruteo.
+//
+//  Sin barra superior: como en el diseño, cada vista trae su propio
+//  encabezado y la única navegación es el menú lateral.
+// ============================================================
+import * as React from 'react'
+import { Icon, type IconName } from './core/icons'
+import { BrandLogo } from './core/logo'
+import { Avatar } from './core/ui'
+import { StoreProvider, cerrarSesion, esAdmin, rolLabel, useStore } from './core/store'
+import { Cargando, LoginPage } from './views/login/login'
+import { DashboardPage } from './views/dashboard/dashboard'
+import { ClientesPage } from './views/clientes/clientes'
+import { PipelinePage } from './views/pipeline/pipeline'
+import { VencimientosPage } from './views/vencimientos/vencimientos'
+import { ImssPage } from './views/imss/imss'
+import { EquipoPage } from './views/equipo/equipo'
+import { RepsePage } from './views/repse/repse'
+
+type Ruta = 'panel' | 'clientes' | 'pipeline' | 'vencimientos' | 'imss' | 'repse' | 'equipo'
+
+/** `soloAdmin` esconde la entrada para el rol `user`. */
+const NAV: { id: Ruta; label: string; icon: IconName; soloAdmin?: boolean }[] = [
+  { id: 'panel', label: 'Dashboard', icon: 'panel' },
+  { id: 'clientes', label: 'Clientes y Prospectos', icon: 'clientes' },
+  { id: 'pipeline', label: 'Pipeline', icon: 'pipeline' },
+  { id: 'vencimientos', label: 'Vencimientos', icon: 'calendario' },
+  { id: 'imss', label: 'Módulo IMSS', icon: 'imss' },
+  { id: 'repse', label: 'REPSE', icon: 'escudo' },
+  { id: 'equipo', label: 'Equipo', icon: 'clientes' },
+]
+
+function Sidebar({ ruta, setRuta }: { ruta: Ruta; setRuta: (r: Ruta) => void }) {
+  const { state, dispatch } = useStore()
+  const yo = state.usuario
+  const nav = NAV.filter(n => !n.soloAdmin || esAdmin(yo?.rol))
+
+  return (
+    <aside className="sidebar">
+      <div className="side-brand"><BrandLogo /></div>
+
+      <nav className="nav">
+        {nav.map(n => (
+          <div key={n.id} className={'nav-item' + (ruta === n.id ? ' active' : '')}
+            onClick={() => setRuta(n.id)} title={n.label}>
+            <Icon name={n.icon} size={19} />
+            <span className="nav-label">{n.label}</span>
+          </div>
+        ))}
+      </nav>
+
+      <div className="side-foot">
+        <Avatar iniciales={yo?.iniciales ?? '··'} size={36} />
+        <div className="min-w-0 flex-1 side-foot-text">
+          <div className="side-foot-name truncate">{yo?.nombre ?? 'Invitado'}</div>
+          <div className="side-foot-rol truncate">{rolLabel(yo?.rol)}</div>
+        </div>
+        <button type="button" className="icon-btn side-foot-text" title="Cerrar sesión"
+          onClick={() => { cerrarSesion(); dispatch({ type: 'LOGOUT' }) }}>
+          <Icon name="salir" size={16} />
+        </button>
+      </div>
+    </aside>
+  )
+}
+
+function Shell() {
+  const [ruta, setRuta] = React.useState<Ruta>('panel')
+
+  const vista = () => {
+    switch (ruta) {
+      case 'panel': return <DashboardPage />
+      case 'clientes': return <ClientesPage />
+      case 'pipeline': return <PipelinePage />
+      case 'vencimientos': return <VencimientosPage />
+      case 'imss': return <ImssPage />
+      case 'repse': return <RepsePage />
+      case 'equipo': return <EquipoPage />
+      default: return null
+    }
+  }
+
+  return (
+    <div className="app">
+      <Sidebar ruta={ruta} setRuta={setRuta} />
+      <main className="content">
+        {/* La key remonta la vista al cambiar de ruta: filtros y scroll se reinician. */}
+        <div className="content-inner" key={ruta}>{vista()}</div>
+      </main>
+    </div>
+  )
+}
+
+function Root() {
+  const { state } = useStore()
+  if (state.cargando) return <Cargando />
+  return state.usuario ? <Shell /> : <LoginPage />
+}
+
+export default function App() {
+  return <StoreProvider><Root /></StoreProvider>
+}

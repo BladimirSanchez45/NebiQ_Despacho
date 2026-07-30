@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc *)",
+      "Bash(C:/Users/ACER/AppData/Local/Temp/claude/c--Users-ACER-Desktop-WebPages-NebiQ/e35c830e-918f-4c62-885e-a2a519387e48/scratchpad/venv/Scripts/python.exe C:/Users/ACER/AppData/Local/Temp/claude/c--Users-ACER-Desktop-WebPages-NebiQ/e35c830e-918f-4c62-885e-a2a519387e48/scratchpad/crop.py)",
+      "Bash(netstat -ano)",
+      "Bash(rm -rf src/crm)",
+      "Bash(rm -f src/main.tsx)",
+      "Bash(npm uninstall *)"
+    ]
+  }
+}
