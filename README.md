@@ -39,7 +39,8 @@ junto a ella y no se mezcle con el resto:
 | Dashboard | `views/dashboard/` | 4 indicadores, mezcla por régimen fiscal, cola de vencimientos y feed del equipo |
 | Clientes y Prospectos | `views/clientes/` | Tabla con búsqueda y 3 filtros, ficha del cliente, alta y edición |
 | Pipeline | `views/pipeline/` | Tablero de 4 etapas; se arrastran las tarjetas y al soltar en «Convertido» el prospecto pasa a cliente |
-| Vencimientos | `views/vencimientos/` | Lista y calendario mensual, marcar presentada, acuse, generar el siguiente periodo |
+| Vencimientos | `views/vencimientos/` | Lista y calendario mensual, periodo y resultado de cada declaración, acuse (fecha y número de operación), acceso al papel de trabajo |
+| Análisis fiscal | `views/fiscal/` | Carga de XML de CFDI por cliente, resumen, almacén con filtros y CSV, clasificación de ingresos y gastos, reglas automáticas, catálogo de cuentas, papeles de trabajo de ISR e IVA RESICO y control de declaraciones del cliente |
 | Módulo IMSS | `views/imss/` | Padrón de personal, altas y bajas, semáforo de días sin procesar, historial |
 | REPSE | `views/repse/` | Registros ante la STPS, expediente con carga de archivos e informativas cuatrimestrales |
 | Equipo | `views/equipo/` | Colaboradores, clientes asignados y carga de trabajo |
@@ -99,6 +100,114 @@ Los 40 documentos del juego demo son **solo fichas**: traen nombre, peso y
 fechas para que la vista se vea poblada, pero no hay binario detrás, así que
 no ofrecen descarga (`guardado` queda en falso). El botón de descarga aparece
 en cuanto subes un archivo real.
+
+## Análisis fiscal
+
+Integra el antiguo *CFDI Analyzer* (HTML suelto) al ERP. Todo el módulo gira
+alrededor de **un cliente y un periodo** que se eligen arriba y comparten todas
+las pestañas.
+
+| Qué | Dónde |
+|---|---|
+| Modelo (`Cfdi`, `PagoCfdi`, `ExpedienteFiscal`) | `core/fiscal/types.ts` |
+| Parser de XML (CFDI 3.3/4.0, Pagos 1.0/2.0) | `core/fiscal/parser.ts` |
+| Estado por cliente, importación, guardado | `core/fiscal/store.ts` |
+| Etiquetas, formato de montos y periodos | `core/fiscal/format.ts` |
+| Reglas, clasificación manual y cuentas (funciones puras) | `core/fiscal/reglas.ts` |
+| Código agrupador del SAT (grupo 600) | `core/fiscal/catalogo-sat.ts` |
+| Cálculo de ISR e IVA RESICO y operaciones de los papeles | `core/fiscal/calculo.ts` |
+| Ciclo de las declaraciones, complementarias y saldos a favor | `core/fiscal/declaraciones.ts` |
+| Navegación entre vistas con destino (Vencimientos → papel) | `core/nav.tsx` |
+
+**Por qué no vive en el snapshot general:** un cliente puede traer miles de
+CFDI, y el snapshot se reescribe completo en cada cambio de la app. Cada
+cliente tiene su propio `ExpedienteFiscal` en el almacén `fiscal` de
+IndexedDB, y el XML original de cada comprobante va en el almacén `xml`, que
+solo se lee al abrir el detalle o descargarlo. Eliminar un cliente borra
+también ambos.
+
+El XML se **parsea una sola vez**, al importar: el complemento de pagos, los
+impuestos y los conceptos quedan estructurados y los cálculos no vuelven a
+abrir el XML. Los importes se guardan en la moneda del CFDI junto con su tipo
+de cambio; las cifras del resumen se convierten a pesos (`aMxn`).
+
+### Clasificación y reglas
+
+Solo se clasifican las facturas (I) y notas de crédito (E): las emitidas como
+ingreso (acumulable / no acumulable) y las recibidas como gasto (deducible /
+no deducible / erogación personal), estas con su cuenta contable.
+
+| Regla | Dónde |
+|---|---|
+| Lo clasificado a mano no lo toca ninguna regla, hasta «Devolver a automático» | `clasificarUno` |
+| Entre reglas gana la primera de la lista que coincide; el orden es la prioridad | `aplicarReglas` |
+| Las condiciones de una regla se cumplen todas (AND) | `cumpleRegla` |
+| En campos con varios valores (conceptos) basta con uno; en «no contiene» / «no es igual a», ninguno | `cumpleCondicion` |
+| Comparaciones de texto sin mayúsculas ni acentos; importes en pesos | `norm`, `CAMPOS_REGLA` |
+| Los XML nuevos entran ya clasificados con las reglas vigentes | `importarXmls` |
+| Una cuenta con subcuentas es agrupadora: no recibe CFDI ni reglas | `guardarCuenta`, `CuentaSelect` |
+
+El catálogo SAT solo trae el grupo 600 (gastos), que es donde se asignan los
+CFDI recibidos. Confírmalo contra el Anexo 24 vigente antes de enviar
+contabilidad electrónica.
+
+### Papeles de trabajo de ISR e IVA
+
+Mensuales, de RESICO personas físicas y en **flujo de efectivo**: cuenta lo
+cobrado y pagado en el mes. Las fuentes son las facturas PUE del mes, los
+complementos de pago del mes (cada documento pagado es un cobro de una
+factura PPD) y las notas de crédito del mes.
+
+| Regla | Dónde |
+|---|---|
+| Tarifa mensual del art. 113-E LISR | `TARIFA_RESICO_PF` |
+| Un cobro usa los impuestos del documento (Pagos 2.0); si no los trae, prorratea con la factura y lo avisa | `desgloseCobro` |
+| Retenciones de un cobro: las del documento **o** las del pago, nunca las dos | `retencionesDePago` |
+| Moneda extranjera: equivalencia del documento × tipo de cambio del pago | `factorCobro` |
+| ISR: los ingresos «no acumulables» no entran; los pendientes sí, con aviso | `calcularIsr` |
+| IVA: se causa por todas las ventas cobradas; solo se acredita el IVA de gastos deducibles | `calcularIva` |
+| Cifras del formulario en pesos enteros; se redondea por rubro, no por factura | `pesos` |
+
+Cada rubro abre su detalle (qué CFDI lo integran) y admite **ajustes
+manuales** con motivo y autor. Al **guardar**, el cálculo completo (cifras y
+detalle) queda congelado en `papeles["YYYY-MM"]` y ya no cambia aunque se
+carguen o reclasifiquen CFDI; para rehacerlo se elimina el guardado. Queda
+registro de quién guardó y quién revisó.
+
+Confirma la tarifa y los criterios contra la LISR y la LIVA vigentes antes de
+presentar: son constantes con nombre para poder ajustarlos.
+
+### Declaraciones: papeles + Vencimientos
+
+La `Declaracion` del estado general es la **única fuente** de la presentación:
+estatus, acuse, resultado, complementarias y saldos aplicados. Por eso
+Vencimientos, el Dashboard y la ficha del cliente la ven sin saber nada de
+CFDI. El papel de trabajo (expediente) guarda el cálculo; al **guardarlo**
+escribe su resultado en la declaración del mismo cliente, impuesto y periodo,
+y la crea si no existía (vence el día 17 del mes siguiente, o el siguiente
+día hábil: `DIA_LIMITE_MENSUAL`).
+
+```
+sin resultado → por presentar → presentada → complementaria → presentada …
+   (papel)        (guardado)       (acuse)      (borrador)       (acuse)
+```
+
+| Regla | Dónde |
+|---|---|
+| El resultado vigente es el de la última complementaria con resultado, o el original | `vigente` |
+| Presentada, el papel queda bloqueado: para corregir se prepara una complementaria | `PapelTab` |
+| La versión presentada se archiva en el historial; cancelar la complementaria la restaura | `archivarPapel`, `restaurarPapel` |
+| Los saldos a favor no se guardan: se derivan (generado − aplicado en otros meses) | `saldoGenerado`, `saldoDisponible` |
+| Solo se aplican saldos de meses anteriores, del mismo impuesto, y sin rebasar el impuesto a cargo | `saldosParaAplicar`, `SaldosModal` |
+| No se puede quitar un resultado cuyo saldo a favor ya se usó en otro mes | `bloqueoPorSaldo` |
+| Con resultado, la declaración ya no cambia de cliente, tipo ni periodo | `DeclaracionForm` |
+
+**Antecedentes:** los meses declarados antes de usar el sistema se registran
+en la pestaña Declaraciones (resultado, acuse y saldo aplicado). No se
+calculan con los CFDI, pero sus saldos a favor se pueden aplicar después.
+
+Las declaraciones guardadas antes de esta versión no traían periodo: la
+migración v4 lo infiere del vencimiento (`inferirPeriodo`).
 
 ## Persistencia
 

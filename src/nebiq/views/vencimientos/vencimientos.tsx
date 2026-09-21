@@ -3,9 +3,13 @@
 //
 //  Acciones por fila:
 //    ✓ Presentada  → marca la declaración como presentada (solo pendientes)
-//    archivo       → captura o consulta el folio del acuse
-//    editar        → corrige cliente, tipo, fecha, responsable o estatus
+//    archivo       → captura el acuse: fecha y número de operación
+//    papel         → abre el papel de trabajo (ISR e IVA mensuales)
+//    editar        → corrige cliente, tipo, periodo, fecha, responsable o estatus
 //    borrar        → elimina la declaración, con confirmación
+//
+//  El resultado de ISR e IVA mensual lo escribe el papel de trabajo de
+//  Análisis fiscal al guardarse (ver `core/fiscal/declaraciones.ts`).
 //
 //  Ninguna acción de fila crea registros: dar de alta es siempre explícito,
 //  con el botón «Nueva declaración» del encabezado.
@@ -17,32 +21,38 @@ import {
   fmtFecha, sel, textoVence, uid, useStore, type Tono,
 } from '../../core/store'
 import { Badge, Btn, Card, Confirm, Empty, Field, IconBtn, Input, Modal, PageHead, Seg, Select } from '../../core/ui'
+import {
+  IMPUESTO_DE, bloqueoPorSaldo, compAbierta, periodoCorto, registrarPresentacion, vencimientoMensual, vigente,
+} from '../../core/fiscal/declaraciones'
+import { pesosMx } from '../../core/fiscal/format'
+import { useNav } from '../../core/nav'
+import { PresentacionModal } from '../fiscal/presentacion'
 
 const TONO_ESTATUS: Record<EstatusDeclaracion, Tono> = { pendiente: 'warn', presentada: 'ok', pagada: 'ok' }
 
+/** "YYYY-MM" del mes anterior: lo que normalmente se declara este mes. */
+const mesAnterior = () => {
+  const d = new Date()
+  d.setDate(1)
+  d.setMonth(d.getMonth() - 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
 /* ---------- Acuse ---------- */
 function AcuseModal({ declaracion, onClose }: { declaracion: Declaracion; onClose: () => void }) {
-  const { state, dispatch } = useStore()
-  const [acuse, setAcuse] = React.useState(declaracion.acuse ?? '')
+  const { state, dispatch, registrar } = useStore()
+  const comp = compAbierta(declaracion)
   return (
-    <Modal title="Acuse de la declaración" width={460}
-      sub={`${sel.clienteNombre(state, declaracion.clienteId)} · ${TIPO_DECLARACION_LABELS[declaracion.tipo]}`}
-      onClose={onClose}
-      footer={<>
-        <Btn onClick={onClose}>Cancelar</Btn>
-        <Btn variant="primary" icon="check" onClick={() => {
-          dispatch({ type: 'GUARDAR_DECLARACION', declaracion: { ...declaracion, acuse: acuse.trim() || undefined } })
-          onClose()
-        }}>Guardar</Btn>
-      </>}>
-      <Field label="Folio o nombre del acuse">
-        <Input value={acuse} onChange={e => setAcuse(e.target.value)} placeholder="ACUSE-ISR-2026-07-0148" autoFocus />
-      </Field>
-      <p className="text-[12.5px] text-tx-3 mt-3">
-        Por ahora se guarda la referencia, no el archivo: el almacenamiento de documentos
-        llega cuando se conecte el backend.
-      </p>
-    </Modal>
+    <PresentacionModal
+      titulo={comp ? `Acuse de la complementaria ${comp.numero}` : 'Acuse de la declaración'}
+      sub={`${sel.clienteNombre(state, declaracion.clienteId)} · ${TIPO_DECLARACION_LABELS[declaracion.tipo]} · ${periodoCorto(declaracion.periodo)}`}
+      fecha={comp ? undefined : declaracion.presentadaEl}
+      acuse={comp ? undefined : declaracion.acuse}
+      onGuardar={(fecha, acuse) => {
+        dispatch({ type: 'GUARDAR_DECLARACION', declaracion: registrarPresentacion(declaracion, fecha, acuse) })
+        registrar(`registró el acuse de la ${TIPO_DECLARACION_LABELS[declaracion.tipo]} de ${sel.clienteNombre(state, declaracion.clienteId)}.`, 'declaracion')
+      }}
+      onClose={onClose} />
   )
 }
 
@@ -55,12 +65,21 @@ function DeclaracionForm({ declaracion, onClose }: { declaracion?: Declaracion; 
   const [d, setD] = React.useState<Omit<Declaracion, 'id'> & { id?: string }>(() => declaracion ?? {
     clienteId: activos[0]?.id ?? '',
     tipo: 'iva_mensual',
-    vence: new Date().toISOString().slice(0, 10),
+    periodo: mesAnterior(),
+    vence: vencimientoMensual(mesAnterior()),
     estatus: 'pendiente',
     responsableId: sel.equipo(state)[0]?.id ?? '',
   })
   const set = (k: keyof typeof d, v: unknown) => setD(s => ({ ...s, [k]: v }))
-  const valido = !!d.clienteId && !!d.responsableId && !!d.vence
+  const anual = d.tipo === 'anual'
+  const MENSUAL = /^\d{4}-\d{2}$/
+  // En las mensuales el vencimiento sale del periodo (día 17 del mes siguiente).
+  const setPeriodo = (p: string) => setD(s => ({ ...s, periodo: p, ...(!anual && MENSUAL.test(p) ? { vence: vencimientoMensual(p) } : {}) }))
+  const periodoValido = anual ? /^\d{4}$/.test(d.periodo ?? '') : MENSUAL.test(d.periodo ?? '')
+  // Con resultado, la declaración ya está atada a su cliente, tipo y periodo:
+  // cambiarlos la separaría de su papel de trabajo.
+  const atada = !!declaracion && !!vigente(declaracion).resultado
+  const valido = !!d.clienteId && !!d.responsableId && !!d.vence && periodoValido
 
   return (
     <Modal
@@ -83,14 +102,22 @@ function DeclaracionForm({ declaracion, onClose }: { declaracion?: Declaracion; 
       </>}>
       <div className="form-grid">
         <Field label="Cliente" span={2}>
-          <Select value={d.clienteId} onChange={e => set('clienteId', e.target.value)}>
+          <Select value={d.clienteId} disabled={atada} onChange={e => set('clienteId', e.target.value)}>
             {activos.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
           </Select>
         </Field>
         <Field label="Tipo">
-          <Select value={d.tipo} onChange={e => set('tipo', e.target.value as TipoDeclaracion)}>
+          <Select value={d.tipo} disabled={atada} onChange={e => {
+            const tipo = e.target.value as TipoDeclaracion
+            const p = tipo === 'anual' ? String(new Date().getFullYear() - 1) : mesAnterior()
+            setD(s => ({ ...s, tipo, periodo: p, ...(tipo === 'anual' ? {} : { vence: vencimientoMensual(p) }) }))
+          }}>
             {Object.entries(TIPO_DECLARACION_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
+        </Field>
+        <Field label={anual ? 'Ejercicio' : 'Periodo'}>
+          <Input type={anual ? 'number' : 'month'} value={d.periodo ?? ''} disabled={atada}
+            onChange={e => setPeriodo(e.target.value)} />
         </Field>
         <Field label="Vence">
           <Input type="date" value={d.vence} onChange={e => set('vence', e.target.value)} />
@@ -165,6 +192,8 @@ function Calendario({ declaraciones }: { declaraciones: Declaracion[] }) {
 /* ---------- Vista ---------- */
 export function VencimientosPage() {
   const { state, dispatch, registrar } = useStore()
+  const nav = useNav()
+  const [aviso, setAviso] = React.useState('')
   const [vista, setVista] = React.useState<'lista' | 'calendario'>('lista')
   const [estatus, setEstatus] = React.useState('')
   const [tipo, setTipo] = React.useState('')
@@ -180,6 +209,20 @@ export function VencimientosPage() {
   const marcarPresentada = (d: Declaracion) => {
     dispatch({ type: 'GUARDAR_DECLARACION', declaracion: { ...d, estatus: 'presentada', presentadaEl: new Date().toISOString() } })
     registrar(`presentó la ${TIPO_DECLARACION_LABELS[d.tipo]} de ${sel.clienteNombre(state, d.clienteId)}.`, 'declaracion')
+  }
+
+  const abrirPapel = (d: Declaracion) => {
+    const imp = IMPUESTO_DE[d.tipo]
+    if (!imp || !d.periodo) return
+    const [anio, mes] = d.periodo.split('-').map(Number)
+    nav.ir('fiscal', { clienteId: d.clienteId, anio, mes, pestana: imp })
+  }
+
+  const pedirBorrar = (d: Declaracion) => {
+    const b = bloqueoPorSaldo(state.declaraciones, d)
+    if (b) { setAviso(`No se puede eliminar la ${TIPO_DECLARACION_LABELS[d.tipo]} de ${sel.clienteNombre(state, d.clienteId)}: ${b}`); return }
+    setAviso('')
+    setBorrar(d)
   }
 
   const eliminar = (d: Declaracion) => {
@@ -208,35 +251,53 @@ export function VencimientosPage() {
         </Select>
       </div>
 
+      {aviso && <div className="aviso aviso-danger">{aviso}</div>}
+
       {vista === 'calendario' ? <Calendario declaraciones={filtradas} /> : (
         <Card pad={false}>
           <table className="tbl">
             <thead>
               <tr>
-                <th>Cliente</th><th>Tipo</th><th>Vencimiento</th>
-                <th>Estatus</th><th>Responsable</th><th className="right">Acción</th>
+                <th>Cliente</th><th>Tipo</th><th>Periodo</th><th>Vencimiento</th>
+                <th>Estatus</th><th className="num">Resultado</th><th>Responsable</th><th className="right">Acción</th>
               </tr>
             </thead>
             <tbody>
-              {filtradas.map(d => (
+              {filtradas.map(d => {
+                const v = vigente(d)
+                const comp = compAbierta(d)
+                return (
                 <tr key={d.id}>
                   <td className="k">{sel.clienteNombre(state, d.clienteId)}</td>
                   <td>{TIPO_DECLARACION_LABELS[d.tipo]}</td>
+                  <td className="whitespace-nowrap">{periodoCorto(d.periodo)}</td>
                   <td className="text-tx-2">{fmtFecha(d.vence)}</td>
-                  <td><Badge tono={TONO_ESTATUS[d.estatus]}>{ESTATUS_DECLARACION_LABELS[d.estatus]}</Badge></td>
+                  <td>
+                    <div className="flex items-center gap-1.5">
+                      <Badge tono={TONO_ESTATUS[d.estatus]}>{ESTATUS_DECLARACION_LABELS[d.estatus]}</Badge>
+                      {comp && <Badge tono="warn">Complementaria {comp.numero}</Badge>}
+                    </div>
+                  </td>
+                  <td className="num">
+                    {v.resultado
+                      ? <>{pesosMx(Math.abs(v.resultado.importe))} <span className="text-tx-3 text-[12px]">{v.resultado.importe < 0 ? 'a favor' : 'a cargo'}</span></>
+                      : <span className="text-tx-3">—</span>}
+                  </td>
                   <td>{sel.miembroNombre(state, d.responsableId)}</td>
                   <td className="right">
                     <div className="row-actions">
                       {d.estatus === 'pendiente' && (
                         <Btn variant="soft" icon="check" className="!h-9 !px-3" onClick={() => marcarPresentada(d)}>Presentada</Btn>
                       )}
-                      <IconBtn icon="archivo" title={d.acuse ? `Acuse: ${d.acuse}` : 'Capturar acuse'} onClick={() => setAcuse(d)} />
+                      <IconBtn icon="archivo" title={comp ? `Capturar acuse de la complementaria ${comp.numero}` : d.acuse ? `Acuse: ${d.acuse}` : 'Capturar acuse'} onClick={() => setAcuse(d)} />
+                      {IMPUESTO_DE[d.tipo] && d.periodo && <IconBtn icon="factura" title="Abrir papel de trabajo" onClick={() => abrirPapel(d)} />}
                       <IconBtn icon="editar" title="Editar declaración" onClick={() => setEditar(d)} />
-                      <IconBtn icon="borrar" title="Eliminar declaración" onClick={() => setBorrar(d)} />
+                      <IconBtn icon="borrar" title="Eliminar declaración" onClick={() => pedirBorrar(d)} />
                     </div>
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
           {filtradas.length === 0 && <Empty icon="calendario">Ninguna declaración coincide con los filtros</Empty>}
@@ -248,7 +309,8 @@ export function VencimientosPage() {
       {editar && <DeclaracionForm declaracion={editar} onClose={() => setEditar(null)} />}
       {borrar && (
         <Confirm title="Eliminar declaración"
-          message={<>Se eliminará la <b>{TIPO_DECLARACION_LABELS[borrar.tipo]}</b> de <b>{sel.clienteNombre(state, borrar.clienteId)}</b> con vencimiento {fmtFecha(borrar.vence)}. Esto no se puede deshacer.</>}
+          message={<>Se eliminará la <b>{TIPO_DECLARACION_LABELS[borrar.tipo]}</b> de <b>{sel.clienteNombre(state, borrar.clienteId)}</b> ({periodoCorto(borrar.periodo)}) con vencimiento {fmtFecha(borrar.vence)}.
+            {vigente(borrar).resultado && <> Su resultado y acuse se pierden; el papel de trabajo guardado se conserva en Análisis fiscal.</>} Esto no se puede deshacer.</>}
           onConfirm={() => eliminar(borrar)}
           onClose={() => setBorrar(null)} />
       )}

@@ -17,8 +17,8 @@ import { VencimientosPage } from './views/vencimientos/vencimientos'
 import { ImssPage } from './views/imss/imss'
 import { EquipoPage } from './views/equipo/equipo'
 import { RepsePage } from './views/repse/repse'
-
-type Ruta = 'panel' | 'clientes' | 'pipeline' | 'vencimientos' | 'imss' | 'repse' | 'equipo'
+import { FiscalPage } from './views/fiscal/fiscal'
+import { NavCtx, type DestinoFiscal, type Ruta } from './core/nav'
 
 /** `soloAdmin` esconde la entrada para el rol `user`. */
 const NAV: { id: Ruta; label: string; icon: IconName; soloAdmin?: boolean }[] = [
@@ -26,6 +26,7 @@ const NAV: { id: Ruta; label: string; icon: IconName; soloAdmin?: boolean }[] = 
   { id: 'clientes', label: 'Clientes y Prospectos', icon: 'clientes' },
   { id: 'pipeline', label: 'Pipeline', icon: 'pipeline' },
   { id: 'vencimientos', label: 'Vencimientos', icon: 'calendario' },
+  { id: 'fiscal', label: 'Análisis fiscal', icon: 'factura' },
   { id: 'imss', label: 'Módulo IMSS', icon: 'imss' },
   { id: 'repse', label: 'REPSE', icon: 'escudo' },
   { id: 'equipo', label: 'Equipo', icon: 'clientes' },
@@ -67,6 +68,12 @@ function Sidebar({ ruta, setRuta }: { ruta: Ruta; setRuta: (r: Ruta) => void }) 
 
 function Shell() {
   const [ruta, setRuta] = React.useState<Ruta>('panel')
+  const [destino, setDestino] = React.useState<DestinoFiscal>()
+  const nav = React.useMemo(() => ({
+    ruta,
+    destino,
+    ir: (r: Ruta, d?: DestinoFiscal) => { setDestino(d); setRuta(r) },
+  }), [ruta, destino])
 
   const vista = () => {
     switch (ruta) {
@@ -74,6 +81,7 @@ function Shell() {
       case 'clientes': return <ClientesPage />
       case 'pipeline': return <PipelinePage />
       case 'vencimientos': return <VencimientosPage />
+      case 'fiscal': return <FiscalPage />
       case 'imss': return <ImssPage />
       case 'repse': return <RepsePage />
       case 'equipo': return <EquipoPage />
@@ -82,13 +90,16 @@ function Shell() {
   }
 
   return (
-    <div className="app">
-      <Sidebar ruta={ruta} setRuta={setRuta} />
-      <main className="content">
-        {/* La key remonta la vista al cambiar de ruta: filtros y scroll se reinician. */}
-        <div className="content-inner" key={ruta}>{vista()}</div>
-      </main>
-    </div>
+    <NavCtx.Provider value={nav}>
+      <div className="app">
+        <Sidebar ruta={ruta} setRuta={r => nav.ir(r)} />
+        <main className="content">
+          {/* La key remonta la vista al cambiar de ruta (o de destino): filtros
+              y scroll se reinician y la vista lee su destino al montarse. */}
+          <div className="content-inner" key={ruta + (destino ? JSON.stringify(destino) : '')}>{vista()}</div>
+        </main>
+      </div>
+    </NavCtx.Provider>
   )
 }
 

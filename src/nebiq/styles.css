@@ -227,6 +227,8 @@ a { color: inherit; text-decoration: none; }
   transition: background .14s, color .14s, border-color .14s;
 }
 .icon-btn:hover { background: var(--surface-2); color: var(--tx-0); }
+.icon-btn:disabled { @apply opacity-40 cursor-not-allowed; }
+.icon-btn:disabled:hover { background: var(--surface); color: var(--tx-2); }
 .icon-btn-primary { background: #1a8a53; border-color: #1a8a53; color: #fff; }
 .icon-btn-primary:hover { background: #157847; border-color: #157847; color: #fff; }
 
@@ -446,6 +448,139 @@ a { color: inherit; text-decoration: none; }
 .mini .tbl th { padding: 9px 13px; font-size: 10.5px; }
 .mini .tbl td { padding: 10px 13px; font-size: 13.2px; }
 .mini .tbl tbody tr:hover td { background: transparent; }
+
+/* ============================================================
+   ANÁLISIS FISCAL
+   ============================================================ */
+/* Pestañas internas del módulo: subrayado, no píldora, porque son muchas. */
+.tabs { @apply flex items-end gap-1 overflow-x-auto mb-5; border-bottom: 1px solid var(--line); }
+.tab {
+  @apply cursor-pointer whitespace-nowrap; padding: 10px 14px; margin-bottom: -1px;
+  border: 0; border-bottom: 2px solid transparent; background: none;
+  font-size: 13.8px; font-weight: 600; color: var(--tx-2);
+  transition: color .14s, border-color .14s;
+}
+.tab:hover { color: var(--tx-0); }
+.tab.active { color: var(--brand); border-bottom-color: var(--brand); font-weight: 700; }
+.tab-n { @apply ml-1.5 inline-flex items-center justify-center; min-width: 20px; height: 18px; padding: 0 5px; border-radius: 6px; background: var(--warn-bg); color: var(--warn); font-size: 11px; font-weight: 800; }
+
+.fiscal-bar { @apply flex items-end gap-2.5 flex-wrap mb-5; }
+.fiscal-bar .field { min-width: 150px; }
+.fiscal-bar .field .input { width: 160px; }
+
+/* Aviso en línea (errores de guardado, resultado de la carga). */
+.aviso { @apply flex items-start gap-2 mb-4; padding: 11px 14px; border-radius: 10px; font-size: 13px; line-height: 1.5; }
+.aviso svg { @apply shrink-0 mt-0.5; }
+.aviso-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid #f4cfcb; }
+.aviso-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #cde8d8; }
+.aviso-warn { background: var(--warn-bg); color: #8a4f16; border: 1px solid #f2ddc2; }
+
+.carga-stats { @apply grid gap-2.5 mt-3; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .carga-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Cifras: alineadas a la derecha y con dígitos de ancho fijo. */
+.tbl td.num, .tbl th.num { @apply text-right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tbl tr.fila-click { @apply cursor-pointer; }
+.tbl td.mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--tx-2); }
+.tbl-scroll { @apply overflow-x-auto; }
+.tbl-scroll .tbl td, .tbl-scroll .tbl th { white-space: nowrap; }
+
+.metric { @apply flex items-center justify-between gap-3; padding: 11px 0; border-bottom: 1px solid var(--line-soft); font-size: 13.8px; }
+.metric:last-child { border-bottom: 0; }
+.metric b { font-weight: 700; color: var(--tx-0); font-variant-numeric: tabular-nums; }
+.fiscal-grid { @apply grid gap-4 mb-5; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .fiscal-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Columnas dinámicas del Almacén. */
+.col-chips { @apply flex flex-wrap gap-2; }
+.col-chip { @apply inline-flex items-center gap-1.5; padding: 4px 6px 4px 11px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 12.3px; font-weight: 600; color: var(--tx-1); }
+.col-chip button { @apply grid place-items-center cursor-pointer; width: 20px; height: 20px; border: 0; border-radius: 999px; background: none; color: var(--tx-3); }
+.col-chip button:hover { background: var(--surface-3); color: var(--tx-0); }
+.col-filtros { @apply grid gap-2.5 mt-3; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+
+.pager { @apply flex items-center justify-between gap-3 flex-wrap; padding: 12px 18px; border-top: 1px solid var(--line-soft); font-size: 12.8px; color: var(--tx-2); }
+.pager-btns { @apply flex items-center gap-1.5; }
+
+/* XML técnico en el detalle del CFDI. */
+.xml-pre {
+  @apply overflow-auto m-0; max-height: 360px; padding: 14px; border-radius: 10px;
+  background: #15181b; color: #e6e8ea; font: 11.5px/1.55 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap; word-break: break-all;
+}
+.mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+
+/* Renglón de condición de una regla: campo · operador · valor · quitar. */
+.regla-cond { @apply grid items-center gap-2; grid-template-columns: minmax(0, 1.5fr) 160px minmax(0, 1fr) 34px; }
+.regla-cond .select-wrap { @apply w-full; }
+
+/* Opciones de clasificación: botones grandes con la insignia adentro. */
+.clasif-opts { @apply grid gap-2.5; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.clasif-opt {
+  @apply flex items-center justify-between gap-2 cursor-pointer text-left;
+  padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface);
+  font-size: 13.5px; font-weight: 600; color: var(--tx-0); transition: border-color .14s, background .14s;
+}
+.clasif-opt:hover { border-color: var(--brand-2); background: var(--surface-2); }
+.clasif-opt.active { border-color: var(--brand); background: var(--brand-soft); }
+
+/* Barra de acciones sobre una selección de filas. */
+.sel-bar { @apply flex items-center gap-2.5 flex-wrap mb-3; padding: 10px 14px; border-radius: 10px; background: var(--brand-soft); color: var(--brand); font-size: 13.2px; font-weight: 700; }
+.tbl td.chk, .tbl th.chk { width: 44px; padding-right: 0; }
+.tbl input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--brand); cursor: pointer; }
+
+/* Papel de trabajo: hoja al estilo del formulario del SAT + control a la derecha. */
+.papel-grid { @apply grid gap-4 items-start; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+@media (max-width: 1240px) { .papel-grid { grid-template-columns: minmax(0, 1fr); } }
+.hoja { border-top: 1px solid var(--line-soft); }
+.hoja-row {
+  @apply grid items-center; grid-template-columns: 26px minmax(0, 1fr) 150px 28px;
+  padding: 11px 16px 11px 12px; border-bottom: 1px solid var(--line-soft); font-size: 13.8px; color: var(--tx-1);
+}
+.hoja-row:last-child { border-bottom: 0; }
+.hoja-row.click { @apply cursor-pointer; }
+.hoja-row.click:hover { background: var(--surface-2); }
+.hoja-row.click:focus-visible { outline: none; background: var(--brand-soft); }
+.hoja-row.total { background: var(--surface-2); font-weight: 700; color: var(--tx-0); }
+.hoja-row.info { color: var(--tx-2); font-size: 13px; }
+.hoja-signo { @apply text-center; font-weight: 800; color: var(--tx-3); }
+.hoja-k { @apply min-w-0; }
+.hoja-aj { @apply ml-2 inline-block; font-size: 11.5px; font-weight: 700; color: var(--warn); background: var(--warn-bg); padding: 1px 7px; border-radius: 999px; }
+.hoja-v { @apply text-right; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--tx-0); }
+.hoja-row.info .hoja-v { font-weight: 600; color: var(--tx-2); }
+.hoja-go { @apply flex justify-end; color: var(--tx-3); }
+
+.resultado { @apply flex items-center justify-between gap-3; padding: 16px 18px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.resultado span { font-size: 14px; font-weight: 700; color: var(--tx-1); }
+.resultado b { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; color: var(--tx-0); font-variant-numeric: tabular-nums; }
+.resultado.cargo { background: var(--warn-bg); border-color: #f2ddc2; }
+.resultado.cargo b { color: #8a4f16; }
+.resultado.favor { background: var(--ok-bg); border-color: #cde8d8; }
+.resultado.favor b { color: var(--ok); }
+
+.avisos { @apply flex flex-col gap-2.5 m-0 p-0 list-none; }
+.avisos li { @apply flex items-start gap-2; font-size: 13px; color: var(--tx-1); line-height: 1.5; }
+.avisos svg { @apply shrink-0 mt-0.5; color: var(--warn); }
+
+.ajuste-form { @apply grid items-center gap-2; grid-template-columns: 140px 140px minmax(0, 1fr) auto; }
+.ajuste-form .select-wrap { @apply w-full; }
+.tbl tr.fila-actual td { background: var(--brand-soft); font-weight: 700; color: var(--brand); }
+
+.saldo-bar { @apply flex items-center justify-between gap-3 flex-wrap mt-3; padding: 10px 12px; border-radius: 10px; background: var(--ok-bg); color: var(--ok); font-size: 13px; }
+.saldo-bar b { font-weight: 800; }
+
+/* Declaraciones del cliente: un renglón por mes, una celda por impuesto. */
+.decl-grid { @apply grid; grid-template-columns: 130px repeat(2, minmax(0, 1fr)); }
+.decl-grid > div { padding: 12px 16px; border-bottom: 1px solid var(--line-soft); }
+.decl-grid .decl-h { background: var(--surface-2); font-size: 11px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--tx-3); }
+.decl-mes { @apply flex items-center; font-weight: 700; color: var(--tx-0); font-size: 13.8px; }
+.decl-cel { @apply flex items-center justify-between gap-3 cursor-pointer; transition: background .14s; }
+.decl-cel:hover { background: var(--surface-2); }
+.decl-cel:focus-visible { outline: none; background: var(--brand-soft); }
+.decl-res { @apply text-right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.decl-res b { color: var(--tx-0); }
+.decl-sub { font-size: 11.8px; color: var(--tx-3); margin-top: 2px; }
+
+.detalle-toggle { @apply cursor-pointer select-none; font-size: 13px; font-weight: 700; color: var(--brand); }
 
 /* ============================================================
    ACCESO

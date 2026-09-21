@@ -225,6 +225,10 @@ export function Empty({ children, icon = 'archivo' }: { children: React.ReactNod
 }
 
 /* ---- Modal ---- */
+/** Modales abiertos, del más viejo al más nuevo: Escape solo cierra el de
+ *  arriba cuando hay uno encima de otro (una confirmación sobre una ficha). */
+const pilaModales: symbol[] = []
+
 export function Modal({ title, sub, onClose, children, footer, width = 620 }: {
   title: React.ReactNode
   sub?: React.ReactNode
@@ -233,14 +237,22 @@ export function Modal({ title, sub, onClose, children, footer, width = 620 }: {
   footer?: React.ReactNode
   width?: number
 }) {
+  const [yo] = React.useState(() => Symbol('modal'))
+  React.useEffect(() => {
+    pilaModales.push(yo)
+    return () => { pilaModales.splice(pilaModales.indexOf(yo), 1) }
+  }, [yo])
+
   // Escape cierra, y el scroll del fondo se bloquea mientras está abierto.
   React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && pilaModales[pilaModales.length - 1] === yo) onClose()
+    }
     window.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
-  }, [onClose])
+  }, [onClose, yo])
 
   return (
     <div className="modal-back" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>

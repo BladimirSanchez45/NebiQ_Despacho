@@ -11,6 +11,7 @@ import {
 import {
   Avatar, Badge, Btn, Card, Confirm, Empty, Field, IconBtn, Input, Modal, PageHead, Search, Select, TextArea,
 } from '../../core/ui'
+import { borrarExpediente } from '../../core/fiscal/store'
 
 /** Tono de la insignia de estatus. */
 const TONO_ESTATUS = { activo: 'ok', prospecto: 'warn', inactivo: 'neutral' } as const
@@ -319,9 +320,11 @@ export function ClientesPage() {
       {form && <ClienteForm cliente={form === 'nuevo' ? undefined : form} onClose={() => setForm(null)} />}
       {borrar && (
         <Confirm title="Eliminar cliente"
-          message={<>Se eliminará <b>{borrar.nombre}</b> junto con sus declaraciones y sus movimientos de IMSS. Esto no se puede deshacer.</>}
+          message={<>Se eliminará <b>{borrar.nombre}</b> junto con sus declaraciones, sus movimientos de IMSS y sus CFDI. Esto no se puede deshacer.</>}
           onConfirm={() => {
             dispatch({ type: 'ELIMINAR_CLIENTE', id: borrar.id })
+            // El expediente fiscal vive fuera del snapshot: se borra aparte.
+            void borrarExpediente(borrar.id)
             registrar(`eliminó a ${borrar.nombre} de la cartera.`, 'cliente')
           }}
           onClose={() => setBorrar(null)} />

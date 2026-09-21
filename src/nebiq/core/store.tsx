@@ -11,6 +11,7 @@ import type {
 } from './types'
 import * as demo from './demo-data'
 import { DIAS_AVISO_RENOVACION, DOCS_REPSE } from './repse'
+import { inferirPeriodo } from './fiscal/declaraciones'
 import {
   SNAPSHOT_VERSION, borrar, escribirSesion, guardar, leer, leerSesion, suscribir, type Snapshot,
 } from './persist'
@@ -397,11 +398,12 @@ const aSnapshot = (s: AppState): Snapshot => ({
  *     migrado, manda siempre lo guardado. */
 function migrar(guardado: Snapshot | null): Snapshot {
   const base = semilla()
-  if (!guardado) return base
-  const datos: Snapshot = { ...base, ...guardado }
+  const datos: Snapshot = guardado ? { ...base, ...guardado } : base
+
+  const v = guardado ? guardado.v ?? 1 : SNAPSHOT_VERSION
 
   // v1 → v2: llegó el módulo REPSE con sus tres colecciones.
-  if ((guardado.v ?? 1) < 2) {
+  if (v < 2) {
     if (datos.repse.length === 0) datos.repse = base.repse
     if (datos.repseDocs.length === 0) datos.repseDocs = base.repseDocs
     if (datos.repseObligaciones.length === 0) datos.repseObligaciones = base.repseObligaciones
@@ -411,12 +413,17 @@ function migrar(guardado: Snapshot | null): Snapshot {
   // prospecto de "Convertido" cambiaba su etapa pero le dejaba el estatus en
   // activo, y así desaparecía del tablero. Un cliente activo de verdad nunca
   // tiene etapa de prospecto, así que la combinación identifica el daño.
-  if ((guardado.v ?? 1) < 3) {
+  if (v < 3) {
     datos.clientes = datos.clientes.map(c =>
       c.etapa && c.etapa !== 'convertido' && c.estatus === 'activo'
         ? { ...c, estatus: 'prospecto' as const }
         : c)
   }
+
+  // v3 → v4: las declaraciones llevan el periodo que declaran, que es lo que
+  // las une con los papeles de trabajo. Se infiere del vencimiento. Corre
+  // también sobre la semilla, cuyas fechas son relativas a hoy.
+  datos.declaraciones = datos.declaraciones.map(d => (d.periodo ? d : { ...d, periodo: inferirPeriodo(d) }))
 
   datos.v = SNAPSHOT_VERSION
   return datos

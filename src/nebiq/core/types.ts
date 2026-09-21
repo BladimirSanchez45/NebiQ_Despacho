@@ -56,17 +56,53 @@ export interface Cliente {
 export type TipoDeclaracion = 'iva_mensual' | 'isr_mensual' | 'diot' | 'anual'
 export type EstatusDeclaracion = 'pendiente' | 'presentada' | 'pagada'
 
+/** Lo que resultó a pagar (o a favor) en una declaración. */
+export interface ResultadoDeclaracion {
+  /** Positivo: a cargo. Negativo: a favor. Ya descontado el saldo aplicado. */
+  importe: number
+  /** Antes de aplicar saldos a favor. Si es negativo, genera saldo a favor. */
+  antesDeSaldo: number
+  /** Del papel de trabajo del sistema, o capturado a mano (antecedente). */
+  origen: 'papel' | 'antecedente'
+  guardadoEn: string
+  notas?: string
+}
+
+/** Saldo a favor de otra declaración (del mismo cliente e impuesto) que se
+ *  usó para cubrir esta. */
+export interface AplicacionSaldo {
+  /** Id de la declaración que generó el saldo. */
+  origenId: string
+  monto: number
+}
+
+/** Complementaria de una declaración ya presentada. */
+export interface Complementaria {
+  numero: number
+  resultado?: ResultadoDeclaracion
+  presentadaEl?: string
+  /** Número de operación del acuse. */
+  acuse?: string
+}
+
 export interface Declaracion {
   id: string
   clienteId: string
   tipo: TipoDeclaracion
+  /** Periodo que se declara: "YYYY-MM" las mensuales, "YYYY" la anual. */
+  periodo?: string
   /** Fecha límite, YYYY-MM-DD. */
   vence: string
   estatus: EstatusDeclaracion
   responsableId: string
   presentadaEl?: string
-  /** Nombre del acuse cargado, si hay. */
+  /** Número de operación del acuse (o folio / nombre del archivo). */
   acuse?: string
+  /** Resultado de la declaración original. El vigente es el de la última
+   *  complementaria que tenga resultado (ver `core/fiscal/declaraciones.ts`). */
+  resultado?: ResultadoDeclaracion
+  saldosAplicados?: AplicacionSaldo[]
+  complementarias?: Complementaria[]
 }
 
 export type EstatusImss = 'activo' | 'baja_pendiente' | 'baja_procesada'
