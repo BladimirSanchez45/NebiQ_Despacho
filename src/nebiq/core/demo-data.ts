@@ -1,7 +1,7 @@
 // ============================================================
 //  DATOS DEMO
 //
-//  Reproducen las capturas del diseño: 14 clientes (9 activos, 4 prospectos,
+//  Reproducen las capturas del diseño: 14 clientes (con prioridad repartida) (9 activos, 4 prospectos,
 //  1 inactivo · 8 personas morales, 6 físicas), 3 miembros del equipo,
 //  11 declaraciones y 10 movimientos de IMSS.
 //
@@ -37,20 +37,20 @@ export const credenciales = miembros.map(m => ({ email: m.email, password: DEMO_
 
 /* ---- Clientes y prospectos ---- */
 export const clientes: Cliente[] = [
-  { id: 'c-abc', nombre: 'Empresa ABC S.A. de C.V.', rfc: 'ABC120345K7A', regimen: 'moral', estatus: 'activo', encargadoId: 'm-ana', contacto: 'Rodrigo Salas', telefono: '55 4412 8890', email: 'contacto@abc.demo', desde: fecha(-980) },
-  { id: 'c-xyz', nombre: 'Comercializadora XYZ', rfc: 'CXY980212L45', regimen: 'moral', estatus: 'activo', encargadoId: 'm-luis', contacto: 'Elsa Nava', telefono: '81 2255 3390', email: 'admin@xyz.demo', desde: fecha(-740) },
-  { id: 'c-jperez', nombre: 'Juan Pérez Consultoría', rfc: 'PEJJ850614Q12', regimen: 'fisica', estatus: 'activo', encargadoId: 'm-ana', contacto: 'Juan Pérez', telefono: '33 3140 7788', email: 'juan@jperez.demo', desde: fecha(-610) },
-  { id: 'c-norte', nombre: 'Grupo Industrial del Norte', rfc: 'GIN110809M89', regimen: 'moral', estatus: 'activo', encargadoId: 'm-maria', contacto: 'Hugo Cantú', telefono: '81 1190 2244', email: 'compras@gin.demo', desde: fecha(-520) },
-  { id: 'c-disenos', nombre: 'Diseños Creativos SC', rfc: 'DCR200711P34', regimen: 'moral', estatus: 'prospecto', encargadoId: 'm-luis', etapa: 'contactado', etapaDesde: fecha(-2), contacto: 'Paola Ibarra', telefono: '55 8890 1122', email: 'hola@disenos.demo' },
-  { id: 'c-rivera', nombre: 'Talleres Mecánicos Rivera', rfc: 'RIRJ700322H56', regimen: 'fisica', estatus: 'activo', encargadoId: 'm-ana', contacto: 'Javier Rivera', telefono: '477 220 4410', email: 'jrivera@rivera.demo', desde: fecha(-430) },
-  { id: 'c-soluciones', nombre: 'Soluciones Digitales MX', rfc: 'SDM190423T67', regimen: 'moral', estatus: 'prospecto', encargadoId: 'm-maria', etapa: 'propuesta', etapaDesde: fecha(-1), contacto: 'Mario Beltrán', telefono: '55 6677 9080', email: 'ventas@sdmx.demo' },
-  { id: 'c-farmacia', nombre: 'Farmacia San José', rfc: 'FSJ150908R23', regimen: 'fisica', estatus: 'activo', encargadoId: 'm-luis', contacto: 'Lucía Sandoval', telefono: '222 318 7744', email: 'lucia@sanjose.demo', desde: fecha(-350) },
-  { id: 'c-pena', nombre: 'Constructora Peña', rfc: 'CPE080115U78', regimen: 'moral', estatus: 'inactivo', encargadoId: 'm-ana', contacto: 'Ramiro Peña', telefono: '33 2204 5510', email: 'rpena@pena.demo', desde: fecha(-1200), notas: 'Suspendió servicios en marzo.' },
-  { id: 'c-boutique', nombre: 'Boutique Elegance', rfc: 'BEL160630V45', regimen: 'fisica', estatus: 'activo', encargadoId: 'm-maria', contacto: 'Regina Ortiz', telefono: '55 1188 3321', email: 'regina@elegance.demo', desde: fecha(-290) },
-  { id: 'c-transportes', nombre: 'Transportes Unidos', rfc: 'TUN101201W56', regimen: 'moral', estatus: 'prospecto', encargadoId: 'm-luis', etapa: 'negociacion', etapaDesde: fecha(-3), contacto: 'Óscar Camargo', telefono: '81 1190 4432', email: 'ocamargo@tunidos.demo' },
-  { id: 'c-dental', nombre: 'Consultorio Dental Sonrisa', rfc: 'CDS170504X67', regimen: 'fisica', estatus: 'activo', encargadoId: 'm-ana', contacto: 'Dra. Norma Iglesias', telefono: '55 5588 2201', email: 'citas@sonrisa.demo', desde: fecha(-240) },
-  { id: 'c-ferreteria', nombre: 'Ferretería Central', rfc: 'FCE130218Y89', regimen: 'moral', estatus: 'activo', encargadoId: 'm-maria', contacto: 'Raúl Alcaraz', telefono: '33 3812 4409', email: 'ralcaraz@central.demo', desde: fecha(-660) },
-  { id: 'c-estudio', nombre: 'Estudio Contable Asociado', rfc: 'ECA210415Z12', regimen: 'fisica', estatus: 'prospecto', encargadoId: 'm-luis', etapa: 'contactado', etapaDesde: fecha(-5), contacto: 'Teresa Kuh', telefono: '999 220 3315', email: 'tkuh@estudio.demo' },
+  { id: 'c-abc', nombre: 'Empresa ABC S.A. de C.V.', rfc: 'ABC120345K7A', regimen: 'moral', estatus: 'activo', encargadoId: 'm-ana', prioridad: 2, contacto: 'Rodrigo Salas', telefono: '55 4412 8890', email: 'contacto@abc.demo', desde: fecha(-980) },
+  { id: 'c-xyz', nombre: 'Comercializadora XYZ', rfc: 'CXY980212L45', regimen: 'moral', estatus: 'activo', encargadoId: 'm-luis', prioridad: 3, contacto: 'Elsa Nava', telefono: '81 2255 3390', email: 'admin@xyz.demo', desde: fecha(-740) },
+  { id: 'c-jperez', nombre: 'Juan Pérez Consultoría', rfc: 'PEJJ850614Q12', regimen: 'fisica', estatus: 'activo', encargadoId: 'm-ana', prioridad: 1, contacto: 'Juan Pérez', telefono: '33 3140 7788', email: 'juan@jperez.demo', desde: fecha(-610) },
+  { id: 'c-norte', nombre: 'Grupo Industrial del Norte', rfc: 'GIN110809M89', regimen: 'moral', estatus: 'activo', encargadoId: 'm-maria', prioridad: 2, contacto: 'Hugo Cantú', telefono: '81 1190 2244', email: 'compras@gin.demo', desde: fecha(-520) },
+  { id: 'c-disenos', nombre: 'Diseños Creativos SC', rfc: 'DCR200711P34', regimen: 'moral', estatus: 'prospecto', encargadoId: 'm-luis', prioridad: 3, etapa: 'contactado', etapaDesde: fecha(-2), contacto: 'Paola Ibarra', telefono: '55 8890 1122', email: 'hola@disenos.demo' },
+  { id: 'c-rivera', nombre: 'Talleres Mecánicos Rivera', rfc: 'RIRJ700322H56', regimen: 'fisica', estatus: 'activo', encargadoId: 'm-ana', prioridad: 1, contacto: 'Javier Rivera', telefono: '477 220 4410', email: 'jrivera@rivera.demo', desde: fecha(-430) },
+  { id: 'c-soluciones', nombre: 'Soluciones Digitales MX', rfc: 'SDM190423T67', regimen: 'moral', estatus: 'prospecto', encargadoId: 'm-maria', prioridad: 2, etapa: 'propuesta', etapaDesde: fecha(-1), contacto: 'Mario Beltrán', telefono: '55 6677 9080', email: 'ventas@sdmx.demo' },
+  { id: 'c-farmacia', nombre: 'Farmacia San José', rfc: 'FSJ150908R23', regimen: 'fisica', estatus: 'activo', encargadoId: 'm-luis', prioridad: 3, contacto: 'Lucía Sandoval', telefono: '222 318 7744', email: 'lucia@sanjose.demo', desde: fecha(-350) },
+  { id: 'c-pena', nombre: 'Constructora Peña', rfc: 'CPE080115U78', regimen: 'moral', estatus: 'inactivo', encargadoId: 'm-ana', prioridad: 1, contacto: 'Ramiro Peña', telefono: '33 2204 5510', email: 'rpena@pena.demo', desde: fecha(-1200), notas: 'Suspendió servicios en marzo.' },
+  { id: 'c-boutique', nombre: 'Boutique Elegance', rfc: 'BEL160630V45', regimen: 'fisica', estatus: 'activo', encargadoId: 'm-maria', prioridad: 2, contacto: 'Regina Ortiz', telefono: '55 1188 3321', email: 'regina@elegance.demo', desde: fecha(-290) },
+  { id: 'c-transportes', nombre: 'Transportes Unidos', rfc: 'TUN101201W56', regimen: 'moral', estatus: 'prospecto', encargadoId: 'm-luis', prioridad: 3, etapa: 'negociacion', etapaDesde: fecha(-3), contacto: 'Óscar Camargo', telefono: '81 1190 4432', email: 'ocamargo@tunidos.demo' },
+  { id: 'c-dental', nombre: 'Consultorio Dental Sonrisa', rfc: 'CDS170504X67', regimen: 'fisica', estatus: 'activo', encargadoId: 'm-ana', prioridad: 1, contacto: 'Dra. Norma Iglesias', telefono: '55 5588 2201', email: 'citas@sonrisa.demo', desde: fecha(-240) },
+  { id: 'c-ferreteria', nombre: 'Ferretería Central', rfc: 'FCE130218Y89', regimen: 'moral', estatus: 'activo', encargadoId: 'm-maria', prioridad: 2, contacto: 'Raúl Alcaraz', telefono: '33 3812 4409', email: 'ralcaraz@central.demo', desde: fecha(-660) },
+  { id: 'c-estudio', nombre: 'Estudio Contable Asociado', rfc: 'ECA210415Z12', regimen: 'fisica', estatus: 'prospecto', encargadoId: 'm-luis', prioridad: 3, etapa: 'contactado', etapaDesde: fecha(-5), contacto: 'Teresa Kuh', telefono: '999 220 3315', email: 'tkuh@estudio.demo' },
 ]
 
 /* ---- Declaraciones ----

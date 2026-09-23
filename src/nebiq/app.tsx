@@ -12,21 +12,34 @@ import { StoreProvider, cerrarSesion, esAdmin, rolLabel, useStore } from './core
 import { Cargando, LoginPage } from './views/login/login'
 import { DashboardPage } from './views/dashboard/dashboard'
 import { ClientesPage } from './views/clientes/clientes'
-import { PipelinePage } from './views/pipeline/pipeline'
 import { VencimientosPage } from './views/vencimientos/vencimientos'
 import { ImssPage } from './views/imss/imss'
 import { EquipoPage } from './views/equipo/equipo'
 import { RepsePage } from './views/repse/repse'
-import { FiscalPage } from './views/fiscal/fiscal'
 import { NavCtx, type DestinoFiscal, type Ruta } from './core/nav'
+// Vistas en pausa (ver MÓDULOS EN PAUSA, abajo):
+// import { PipelinePage } from './views/pipeline/pipeline'
+// import { FiscalPage } from './views/fiscal/fiscal'
+
+/* ============================================================
+   MÓDULOS EN PAUSA — Pipeline y Análisis fiscal quedaron fuera del menú a
+   petición del despacho. Su código NO se borró: para volver a activarlos hay
+   que descomentar, en los cuatro lugares marcados con «en pausa»:
+     1. su import, aquí arriba;
+     2. su entrada en NAV;
+     3. su caso en el switch de `Shell`;
+     4. el botón «Abrir papel de trabajo» de Vencimientos (solo el fiscal).
+   Mientras tanto, los prospectos no se muestran en Clientes, porque el
+   tablero donde viven es el Pipeline.
+   ============================================================ */
 
 /** `soloAdmin` esconde la entrada para el rol `user`. */
 const NAV: { id: Ruta; label: string; icon: IconName; soloAdmin?: boolean }[] = [
   { id: 'panel', label: 'Dashboard', icon: 'panel' },
-  { id: 'clientes', label: 'Clientes y Prospectos', icon: 'clientes' },
-  { id: 'pipeline', label: 'Pipeline', icon: 'pipeline' },
+  { id: 'clientes', label: 'Clientes', icon: 'clientes' },
+  // { id: 'pipeline', label: 'Pipeline', icon: 'pipeline' },          // en pausa
   { id: 'vencimientos', label: 'Vencimientos', icon: 'calendario' },
-  { id: 'fiscal', label: 'Análisis fiscal', icon: 'factura' },
+  // { id: 'fiscal', label: 'Análisis fiscal', icon: 'factura' },      // en pausa
   { id: 'imss', label: 'Módulo IMSS', icon: 'imss' },
   { id: 'repse', label: 'REPSE', icon: 'escudo' },
   { id: 'equipo', label: 'Equipo', icon: 'clientes' },
@@ -79,9 +92,9 @@ function Shell() {
     switch (ruta) {
       case 'panel': return <DashboardPage />
       case 'clientes': return <ClientesPage />
-      case 'pipeline': return <PipelinePage />
+      // case 'pipeline': return <PipelinePage />                      // en pausa
       case 'vencimientos': return <VencimientosPage />
-      case 'fiscal': return <FiscalPage />
+      // case 'fiscal': return <FiscalPage />                          // en pausa
       case 'imss': return <ImssPage />
       case 'repse': return <RepsePage />
       case 'equipo': return <EquipoPage />

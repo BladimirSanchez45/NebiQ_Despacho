@@ -34,13 +34,19 @@ Cada vista vive en su propia carpeta bajo `src/nebiq/views/`, para que lo que
 crezca alrededor de una (formularios, modales, utilidades propias) se quede
 junto a ella y no se mezcle con el resto:
 
+**Módulos en pausa:** Pipeline y Análisis fiscal quedaron fuera del menú a
+petición del despacho. Su código está completo; para reactivarlos hay que
+descomentar los cuatro puntos marcados con «en pausa» que explica el
+encabezado de `app.tsx`. Mientras tanto, Clientes no muestra prospectos,
+porque el tablero donde viven es el Pipeline.
+
 | Vista | Carpeta | Qué hace |
 |---|---|---|
 | Dashboard | `views/dashboard/` | 4 indicadores, mezcla por régimen fiscal, cola de vencimientos y feed del equipo |
-| Clientes y Prospectos | `views/clientes/` | Tabla con búsqueda y 3 filtros, ficha del cliente, alta y edición |
-| Pipeline | `views/pipeline/` | Tablero de 4 etapas; se arrastran las tarjetas y al soltar en «Convertido» el prospecto pasa a cliente |
+| Clientes | `views/clientes/` | Tabla con búsqueda y 4 filtros, prioridad de atención, ficha del cliente, alta y edición |
+| Pipeline *(en pausa)* | `views/pipeline/` | Tablero de 4 etapas; se arrastran las tarjetas y al soltar en «Convertido» el prospecto pasa a cliente |
 | Vencimientos | `views/vencimientos/` | Lista y calendario mensual, periodo y resultado de cada declaración, acuse (fecha y número de operación), acceso al papel de trabajo |
-| Análisis fiscal | `views/fiscal/` | Carga de XML de CFDI por cliente, resumen, almacén con filtros y CSV, clasificación de ingresos y gastos, reglas automáticas, catálogo de cuentas, papeles de trabajo de ISR e IVA RESICO y control de declaraciones del cliente |
+| Análisis fiscal *(en pausa)* | `views/fiscal/` | Carga de XML de CFDI por cliente, resumen, almacén con filtros y CSV, clasificación de ingresos y gastos, reglas automáticas, catálogo de cuentas, papeles de trabajo de ISR e IVA RESICO y control de declaraciones del cliente |
 | Módulo IMSS | `views/imss/` | Padrón de personal, altas y bajas, semáforo de días sin procesar, historial |
 | REPSE | `views/repse/` | Registros ante la STPS, expediente con carga de archivos e informativas cuatrimestrales |
 | Equipo | `views/equipo/` | Colaboradores, clientes asignados y carga de trabajo |
@@ -60,6 +66,8 @@ Reglas de negocio que conviene conocer, todas con su constante a la vista:
 | Regla | Dónde |
 |---|---|
 | «Por vencer» = pendientes dentro de 7 días (las vencidas se cuentan aparte) | `DIAS_POR_VENCER` |
+| Prioridad del cliente: 1 Alta, 2 Media, 3 Baja. Sin capturar se atiende como Media | `PRIORIDAD_LABELS`, `PRIORIDAD_DEFAULT` |
+| La lista de Clientes ordena activos primero y, dentro de cada grupo, por prioridad | `sel.cartera` |
 | Una baja de IMSS sin capturar ≥15 días se marca urgente | `DIAS_IMSS_URGENTE` |
 | Carga de trabajo ≥80% pinta la barra en ámbar | `CARGA_ALTA` en `views/equipo.tsx` |
 | Al llegar a «Convertido», el prospecto pasa a cliente activo | reducer `MOVER_ETAPA` |

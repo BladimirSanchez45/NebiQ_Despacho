@@ -1,12 +1,19 @@
 // ============================================================
-//  CLIENTES Y PROSPECTOS — cartera completa, con ficha y alta/edición.
-//  El estatus "prospecto" es el que lo pone en el Pipeline.
+//  CLIENTES — la cartera, con ficha, alta y edición.
+//
+//  Mientras el Pipeline está en pausa (ver `app.tsx`) la vista muestra solo
+//  clientes: los prospectos siguen guardados, pero no aparecen aquí porque su
+//  lugar es el tablero. Para volver a mostrarlos, cambia `sel.cartera` por
+//  `state.clientes` y devuelve la opción «Prospecto» al filtro y al formulario.
+//
+//  La PRIORIDAD (Alta, Media, Baja) ordena la lista: primero lo que más pesa.
 // ============================================================
 import * as React from 'react'
-import type { Cliente, EtapaPipeline, Regimen } from '../../core/types'
+import type { Cliente, EtapaPipeline, Prioridad, Regimen } from '../../core/types'
 import {
-  ESTATUS_CLIENTE_LABELS, ESTATUS_IMSS_LABELS, REGIMEN_LABELS, TIPO_DECLARACION_LABELS,
-  ESTATUS_DECLARACION_LABELS, esAdmin, fmtFecha, fmtFechaCorta, sel, textoVence, uid, useStore,
+  ESTATUS_CLIENTE_LABELS, ESTATUS_IMSS_LABELS, PRIORIDADES, PRIORIDAD_DEFAULT, PRIORIDAD_LABELS, REGIMEN_LABELS,
+  TIPO_DECLARACION_LABELS, TONO_PRIORIDAD, ESTATUS_DECLARACION_LABELS, esAdmin, fmtFecha, fmtFechaCorta,
+  prioridadDe, prioridadLabel, sel, textoVence, uid, useStore,
 } from '../../core/store'
 import {
   Avatar, Badge, Btn, Card, Confirm, Empty, Field, IconBtn, Input, Modal, PageHead, Search, Select, TextArea,
@@ -17,9 +24,12 @@ import { borrarExpediente } from '../../core/fiscal/store'
 const TONO_ESTATUS = { activo: 'ok', prospecto: 'warn', inactivo: 'neutral' } as const
 
 const vacio = (): Cliente => ({
-  id: '', nombre: '', rfc: '', regimen: 'moral', estatus: 'prospecto',
-  encargadoId: '', etapa: 'contactado', contacto: '', telefono: '', email: '', notas: '',
+  id: '', nombre: '', rfc: '', regimen: 'moral', estatus: 'activo',
+  encargadoId: '', prioridad: PRIORIDAD_DEFAULT, contacto: '', telefono: '', email: '', notas: '',
 })
+
+/** Estatus que se pueden elegir: sin «Prospecto» mientras el Pipeline está en pausa. */
+const ESTATUS_ELEGIBLES = Object.entries(ESTATUS_CLIENTE_LABELS).filter(([k]) => k !== 'prospecto')
 
 /* ---------- Ficha ---------- */
 function Ficha({ cliente, onClose, onEditar }: { cliente: Cliente; onClose: () => void; onEditar: () => void }) {
@@ -42,6 +52,7 @@ function Ficha({ cliente, onClose, onEditar }: { cliente: Cliente; onClose: () =
       <div className="ficha-band">
         <div className="flex items-center gap-2.5 flex-wrap min-w-0">
           <Badge tono={TONO_ESTATUS[c.estatus]}>{ESTATUS_CLIENTE_LABELS[c.estatus]}</Badge>
+          <Badge tono={TONO_PRIORIDAD[prioridadDe(c)]}>Prioridad {prioridadLabel(c)}</Badge>
           <span className="chip-mono">{c.rfc}</span>
         </div>
         <div className="flex items-center gap-2.5 min-w-0">
@@ -198,7 +209,12 @@ export function ClienteForm({ cliente, onClose }: { cliente?: Cliente; onClose: 
         </Field>
         <Field label="Estatus">
           <Select value={c.estatus} onChange={e => set('estatus', e.target.value)}>
-            {Object.entries(ESTATUS_CLIENTE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {ESTATUS_ELEGIBLES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Select>
+        </Field>
+        <Field label="Prioridad">
+          <Select value={prioridadDe(c)} onChange={e => set('prioridad', Number(e.target.value) as Prioridad)}>
+            {PRIORIDADES.map(n => <option key={n} value={n}>{PRIORIDAD_LABELS[n]}</option>)}
           </Select>
         </Field>
         <Field label="Encargado">
@@ -238,15 +254,18 @@ export function ClientesPage() {
   const [q, setQ] = React.useState('')
   const [estatus, setEstatus] = React.useState('')
   const [regimen, setRegimen] = React.useState('')
+  const [prioridad, setPrioridad] = React.useState('')
   const [encargado, setEncargado] = React.useState('')
   const [ficha, setFicha] = React.useState<Cliente | null>(null)
   const [form, setForm] = React.useState<Cliente | 'nuevo' | null>(null)
   const [borrar, setBorrar] = React.useState<Cliente | null>(null)
   const admin = esAdmin(state.usuario?.rol)
 
-  const filtrados = state.clientes.filter(c => {
+  // `sel.cartera` deja fuera a los prospectos y ordena por prioridad.
+  const filtrados = sel.cartera(state).filter(c => {
     if (estatus && c.estatus !== estatus) return false
     if (regimen && c.regimen !== regimen) return false
+    if (prioridad && prioridadDe(c) !== Number(prioridad)) return false
     if (encargado && c.encargadoId !== encargado) return false
     if (q) {
       const t = q.toLowerCase()
@@ -257,14 +276,18 @@ export function ClientesPage() {
 
   return (
     <div>
-      <PageHead title="Clientes y Prospectos" sub={`${filtrados.length} resultados`}
+      <PageHead title="Clientes" sub={`${filtrados.length} resultados · ordenados por prioridad`}
         right={<Btn variant="primary" icon="mas" onClick={() => setForm('nuevo')}>Nuevo cliente</Btn>} />
 
       <div className="filters">
         <Search value={q} onChange={setQ} placeholder="Buscar por nombre o RFC..." />
         <Select value={estatus} onChange={e => setEstatus(e.target.value)}>
           <option value="">Todos los estatus</option>
-          {Object.entries(ESTATUS_CLIENTE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {ESTATUS_ELEGIBLES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </Select>
+        <Select value={prioridad} onChange={e => setPrioridad(e.target.value)}>
+          <option value="">Todas las prioridades</option>
+          {PRIORIDADES.map(n => <option key={n} value={n}>Prioridad {PRIORIDAD_LABELS[n]}</option>)}
         </Select>
         <Select value={regimen} onChange={e => setRegimen(e.target.value)}>
           <option value="">Todos los regímenes</option>
@@ -280,7 +303,7 @@ export function ClientesPage() {
         <table className="tbl">
           <thead>
             <tr>
-              <th>Cliente</th><th>RFC</th><th>Régimen</th><th>Estatus</th>
+              <th>Cliente</th><th>RFC</th><th>Régimen</th><th>Prioridad</th><th>Estatus</th>
               <th>Encargado</th><th>Próx. vencimiento</th><th className="right">Acción</th>
             </tr>
           </thead>
@@ -293,6 +316,7 @@ export function ClientesPage() {
                   <td className="k">{c.nombre}</td>
                   <td className="rfc">{c.rfc}</td>
                   <td>{REGIMEN_LABELS[c.regimen]}</td>
+                  <td><Badge tono={TONO_PRIORIDAD[prioridadDe(c)]}>{prioridadLabel(c)}</Badge></td>
                   <td><Badge tono={TONO_ESTATUS[c.estatus]}>{ESTATUS_CLIENTE_LABELS[c.estatus]}</Badge></td>
                   <td>{sel.miembroNombre(state, c.encargadoId)}</td>
                   <td>
@@ -302,7 +326,7 @@ export function ClientesPage() {
                   </td>
                   <td className="right">
                     <div className="row-actions">
-                      <button type="button" className="text-brand font-bold text-[13.2px] cursor-pointer bg-transparent border-0"
+                      <button type="button" className="text-brand font-bold text-[13.2px] cursor-pointer bg-transparent border-0 whitespace-nowrap"
                         onClick={() => setFicha(c)}>Ver ficha</button>
                       {admin && <IconBtn icon="borrar" title="Eliminar cliente" onClick={() => setBorrar(c)} />}
                     </div>

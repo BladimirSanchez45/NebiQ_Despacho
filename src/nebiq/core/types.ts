@@ -16,6 +16,10 @@ export type Regimen = 'moral' | 'fisica'
 /** Un prospecto es un cliente que todavía no cierra: vive en el pipeline. */
 export type ClienteEstatus = 'activo' | 'prospecto' | 'inactivo'
 
+/** Prioridad de atención del cliente: 1 es la más alta. Se guarda como
+ *  número para poder ordenar; las etiquetas viven en `core/store.tsx`. */
+export type Prioridad = 1 | 2 | 3
+
 /** Columnas del pipeline comercial. Solo aplica a los prospectos. */
 export type EtapaPipeline = 'contactado' | 'propuesta' | 'negociacion' | 'convertido'
 
@@ -41,6 +45,8 @@ export interface Cliente {
   estatus: ClienteEstatus
   /** Miembro del equipo responsable de la cuenta. */
   encargadoId: string
+  /** Prioridad de atención. Sin valor se trata como Media (`PRIORIDAD_DEFAULT`). */
+  prioridad?: Prioridad
   /** Solo prospectos: columna del pipeline y fecha en que entró en ella
    *  (de ahí sale el "hace N días" de la tarjeta). */
   etapa?: EtapaPipeline

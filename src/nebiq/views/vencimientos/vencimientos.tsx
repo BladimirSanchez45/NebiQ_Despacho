@@ -22,10 +22,12 @@ import {
 } from '../../core/store'
 import { Badge, Btn, Card, Confirm, Empty, Field, IconBtn, Input, Modal, PageHead, Seg, Select } from '../../core/ui'
 import {
-  IMPUESTO_DE, bloqueoPorSaldo, compAbierta, periodoCorto, registrarPresentacion, vencimientoMensual, vigente,
+  bloqueoPorSaldo, compAbierta, periodoCorto, registrarPresentacion, vencimientoMensual, vigente,
 } from '../../core/fiscal/declaraciones'
 import { pesosMx } from '../../core/fiscal/format'
-import { useNav } from '../../core/nav'
+// Análisis fiscal está en pausa; con él vuelve el botón «Abrir papel de trabajo».
+// import { IMPUESTO_DE } from '../../core/fiscal/declaraciones'
+// import { useNav } from '../../core/nav'
 import { PresentacionModal } from '../fiscal/presentacion'
 
 const TONO_ESTATUS: Record<EstatusDeclaracion, Tono> = { pendiente: 'warn', presentada: 'ok', pagada: 'ok' }
@@ -192,7 +194,6 @@ function Calendario({ declaraciones }: { declaraciones: Declaracion[] }) {
 /* ---------- Vista ---------- */
 export function VencimientosPage() {
   const { state, dispatch, registrar } = useStore()
-  const nav = useNav()
   const [aviso, setAviso] = React.useState('')
   const [vista, setVista] = React.useState<'lista' | 'calendario'>('lista')
   const [estatus, setEstatus] = React.useState('')
@@ -209,13 +210,6 @@ export function VencimientosPage() {
   const marcarPresentada = (d: Declaracion) => {
     dispatch({ type: 'GUARDAR_DECLARACION', declaracion: { ...d, estatus: 'presentada', presentadaEl: new Date().toISOString() } })
     registrar(`presentó la ${TIPO_DECLARACION_LABELS[d.tipo]} de ${sel.clienteNombre(state, d.clienteId)}.`, 'declaracion')
-  }
-
-  const abrirPapel = (d: Declaracion) => {
-    const imp = IMPUESTO_DE[d.tipo]
-    if (!imp || !d.periodo) return
-    const [anio, mes] = d.periodo.split('-').map(Number)
-    nav.ir('fiscal', { clienteId: d.clienteId, anio, mes, pestana: imp })
   }
 
   const pedirBorrar = (d: Declaracion) => {
@@ -290,7 +284,7 @@ export function VencimientosPage() {
                         <Btn variant="soft" icon="check" className="!h-9 !px-3" onClick={() => marcarPresentada(d)}>Presentada</Btn>
                       )}
                       <IconBtn icon="archivo" title={comp ? `Capturar acuse de la complementaria ${comp.numero}` : d.acuse ? `Acuse: ${d.acuse}` : 'Capturar acuse'} onClick={() => setAcuse(d)} />
-                      {IMPUESTO_DE[d.tipo] && d.periodo && <IconBtn icon="factura" title="Abrir papel de trabajo" onClick={() => abrirPapel(d)} />}
+                      {/* en pausa: {IMPUESTO_DE[d.tipo] && d.periodo && <IconBtn icon="factura" title="Abrir papel de trabajo" onClick={() => abrirPapel(d)} />} */}
                       <IconBtn icon="editar" title="Editar declaración" onClick={() => setEditar(d)} />
                       <IconBtn icon="borrar" title="Eliminar declaración" onClick={() => pedirBorrar(d)} />
                     </div>

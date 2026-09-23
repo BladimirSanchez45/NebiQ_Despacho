@@ -7,7 +7,7 @@
 import * as React from 'react'
 import type {
   Action, Actividad, AppState, Cliente, Declaracion, DocumentoRepse, EstatusDeclaracion,
-  EstatusImss, EtapaPipeline, Miembro, MovimientoImss, Regimen, RegistroRepse, Rol, TipoDeclaracion,
+  EstatusImss, EtapaPipeline, Miembro, MovimientoImss, Prioridad, Regimen, RegistroRepse, Rol, TipoDeclaracion,
 } from './types'
 import * as demo from './demo-data'
 import { DIAS_AVISO_RENOVACION, DOCS_REPSE } from './repse'
@@ -33,6 +33,15 @@ export const REGIMEN_LABELS: Record<Regimen, string> = {
   moral: 'Persona Moral',
   fisica: 'Persona Física',
 }
+
+/** Prioridad de atención del cliente. Cambiar aquí las etiquetas las cambia
+ *  en toda la app; el número es lo que se guarda y lo que ordena la lista. */
+export const PRIORIDAD_LABELS: Record<Prioridad, string> = { 1: 'Alta', 2: 'Media', 3: 'Baja' }
+export const PRIORIDADES: Prioridad[] = [1, 2, 3]
+/** Un cliente sin prioridad capturada se atiende como Media. */
+export const PRIORIDAD_DEFAULT: Prioridad = 2
+export const prioridadDe = (c?: Cliente): Prioridad => c?.prioridad ?? PRIORIDAD_DEFAULT
+export const prioridadLabel = (c?: Cliente) => PRIORIDAD_LABELS[prioridadDe(c)]
 
 export const ESTATUS_CLIENTE_LABELS = {
   activo: 'Cliente activo',
@@ -122,6 +131,9 @@ export const hace = (t: string) => {
   return `hace ${mes} ${mes === 1 ? 'mes' : 'meses'}`
 }
 
+/** Tono de la insignia de prioridad. */
+export const TONO_PRIORIDAD: Record<Prioridad, Tono> = { 1: 'danger', 2: 'warn', 3: 'neutral' }
+
 /** Texto y tono del vencimiento de una declaración pendiente. */
 export type Tono = 'ok' | 'warn' | 'danger' | 'neutral'
 export const textoVence = (vence?: string): { texto: string; tono: Tono } => {
@@ -153,6 +165,15 @@ export const sel = {
   equipo: (s: AppState) => s.miembros.filter(m => m.activo && m.rol !== 'superadmin'),
 
   activos: (s: AppState) => s.clientes.filter(c => c.estatus === 'activo'),
+  /** Cartera sin prospectos: primero los activos, y dentro de cada grupo los
+   *  de prioridad más alta. Es lo que muestra la vista Clientes mientras el
+   *  Pipeline está en pausa (un inactivo no encabeza la lista por su prioridad). */
+  cartera: (s: AppState) => s.clientes
+    .filter(c => c.estatus !== 'prospecto')
+    .sort((a, b) =>
+      Number(a.estatus === 'inactivo') - Number(b.estatus === 'inactivo')
+      || prioridadDe(a) - prioridadDe(b)
+      || a.nombre.localeCompare(b.nombre)),
   prospectos: (s: AppState) => s.clientes.filter(c => c.estatus === 'prospecto'),
   porRegimen: (s: AppState, r: Regimen) => s.clientes.filter(c => c.regimen === r),
   clientesDe: (s: AppState, miembroId: string) => s.clientes.filter(c => c.encargadoId === miembroId),
